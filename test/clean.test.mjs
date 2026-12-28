@@ -45,7 +45,10 @@ function errorInside(original, image, logos) {
   let sum = 0, count = 0;
   for (let i = 0; i < original.length; i++) {
     const x = Math.floor(i / 3) % width, y = Math.floor(i / 3 / width), diff = Math.abs(original[i] - pixels[i]);
-    const inside = logos.some(({ left, top, size }) => x >= left - 1 && x <= left + size && y >= top - 1 && y <= top + size);
+    const inside = logos.some(({ left, top, size, soft }) => {
+      const rim = soft ? 2 : 1;
+      return x >= left - rim && x < left + size + rim && y >= top - rim && y < top + size + rim;
+    });
     if (!inside) assert.equal(diff, 0, "a pixel outside the logo changed");
     else count++;
     sum += diff;
@@ -95,6 +98,18 @@ test("B4: removes both logos of an image that was edited twice (only one was rem
   assert.ok(errorInside(original, image, found) < 2.5);
 });
 
+for (const [name, make, limit] of [["smooth", scene, 2.5], ["rough", rough, 12]]) {
+  test(`B5: removes a second logo of unusual size and place on ${name} ground (it was left behind)`, () => {
+    const original = make(1344, 756).pixels, image = make(1344, 756), odd = { map: "old96", size: 38, margin: 21 };
+    stamp(image, { ...odd, opacity: STRONG });
+    stamp(image, { ...here, opacity: FAINT });
+    const found = GWC.remove(image);
+    assert.deepEqual(found.map(at), [place(1344, 756, here), place(1344, 756, odd)]);
+    const error = errorInside(original, image, found);
+    assert.ok(error < limit, `mean error ${error}`);
+  });
+}
+
 for (const [name, make] of [["smooth", scene], ["rough", rough]]) {
   test(`leaves a ${name} image without a logo alone`, () => {
     const image = make(1344, 756), before = image.pixels.slice();
@@ -102,6 +117,17 @@ for (const [name, make] of [["smooth", scene], ["rough", rough]]) {
     assert.deepEqual(image.pixels, before);
   });
 }
+
+test("B6: blotchy ground that is brighter at the logo place by chance is not a logo (it was changed)", () => {
+  const random = (x, y) => (Math.imul(Math.imul(x, 374761393) ^ Math.imul(y, 668265263), 1274126177) >>> 24) / 255 - 0.5;
+  const image = GWC_PNG.fromPixels(200, 200, 3, new Uint8Array(200 * 200 * 3));
+  for (let i = 0; i < 200 * 200; i++) {
+    const x = i % 200, y = Math.floor(i / 200);
+    const value = 90 + 150 * random((x >> 3) + 200, y >> 3) + 130 * random(x + 600, y + 500);
+    image.pixels.fill(Math.max(0, Math.min(255, value)), i * 3, i * 3 + 3);
+  }
+  assert.deepEqual(GWC.remove(image), []);
+});
 
 test("PNG round trip keeps pixels and metadata chunks", async () => {
   const image = scene(50, 40);
