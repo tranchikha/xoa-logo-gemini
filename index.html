@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xóa logo Gemini</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#bbb, #555); --accent: light-dark(#1657c4, #8ab4ff); }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.5rem; }
+  #drop { display: block; padding: 3rem 1rem; border: 2px dashed var(--line); border-radius: 12px; text-align: center; cursor: pointer; }
+  #drop.over, #drop:focus-within { border-color: var(--accent); }
+  #drop input { position: absolute; opacity: 0; width: 1px; }
+  .item { margin: 1.5rem 0; padding-top: 1rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .item img { display: block; max-width: 100%; max-height: 70vh; margin-top: .75rem; border-radius: 6px; }
+  .item a { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Xóa logo Gemini khỏi ảnh</h1>
+<label id="drop"><input type="file" id="pick" accept="image/png,image/jpeg,image/webp" multiple>
+  Kéo thả ảnh vào đây, hoặc bấm để chọn (chọn nhiều ảnh được)</label>
+<p>Ảnh được xử lý ngay trên máy, không gửi đi đâu. Kết quả luôn là PNG không nén mất dữ liệu.</p>
+<main id="list" aria-live="polite"></main>
+<script src="alpha.js"></script>
+<script src="png.js"></script>
+<script src="watermark.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
