@@ -1,11 +1,19 @@
-// Finds the visible Gemini logo and undoes its blending: seen = a * 255 + (1 - a) * original.
+// Finds the visible Gemini logo and undoes its blending: seen = a * light + (1 - a) * original.
 (() => {
-  const MIN_SCORE = 0.45;
   const SEARCH = 3;
-  const NOISE = 4 / 255; // the masks are measured, so their empty area is not exactly 0
+  const NOISE = 0.035; // the masks are measured, so their empty area is not exactly 0
+  // Two kinds of logo exist. The faint one is plain white; the strong one varies in brightness.
+  const FAINT = 0.3, STRONG = 0.502;
+  const MAX_LOGOS = 3; // an image edited again in Gemini can carry more than one
 
   const maps = Object.fromEntries(Object.entries(globalThis.GWC_ALPHA).map(([name, { size, data }]) =>
-    [name, { size, a: Float32Array.from(atob(data), (c) => c.charCodeAt(0) / 255) }]));
+    [name, { size, a: toShape(Uint8Array.from(atob(data), (c) => c.charCodeAt(0))) }]));
+
+  // Only the shape of a mask is used (0..1); the opacity is measured in each image.
+  function toShape(values) {
+    const sorted = values.slice().sort(), peak = sorted[Math.floor(sorted.length * 0.9)];
+    return Float32Array.from(values, (v) => (v / peak <= NOISE ? 0 : Math.min(1, v / peak)));
+  }
 
   // Area-average resize, so a half-size logo gets correctly softened edges.
   function resize({ size: from, a }, size) {
@@ -59,60 +67,86 @@
     return image ? both / Math.sqrt(image * logo) : 0;
   }
 
+  // Compares pixels just inside the outline with those just outside. Texture averages out, a logo
+  // does not: it brightens all four quarters by the same share. Null when that is not the case.
+  function measureBlend(image, logo) {
+    const { width, height, channels, pixels } = image, { alpha, size, left, top } = logo;
+    const step = Math.max(3, Math.round(size / 24)), colors = channels < 3 ? 1 : 3;
+    const quarters = [[], [], [], []];
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      if (alpha[y * size + x] < 0.97) continue;
+      for (const [u, v] of [[x + step, y], [x - step, y], [x, y + step], [x, y - step]]) {
+        const inMask = u >= 0 && v >= 0 && u < size && v < size;
+        if (inMask && alpha[v * size + u] > 0) continue;
+        if (left + u < 0 || top + v < 0 || left + u >= width || top + v >= height) continue;
+        for (let c = 0; c < colors; c++) {
+          const inside = pixels[((top + y) * width + left + x) * channels + c];
+          const outside = pixels[((top + v) * width + left + u) * channels + c];
+          if (outside < 250) quarters[(x * 2 >= size) + 2 * (y * 2 >= size)].push((inside - outside) / (255 - outside));
+        }
+      }
+    }
+    if (quarters.some((q) => q.length < 10)) return null;
+    const shares = quarters.map((q) => q.sort((a, b) => a - b)[q.length >> 1]);
+    const low = Math.min(...shares), high = Math.max(...shares), middle = (shares[0] + shares[1] + shares[2] + shares[3]) / 4;
+    if (low < 0.1 || middle < 0.2 || middle > 0.75) return null;
+    const opacity = middle < 0.38 ? FAINT : STRONG;
+    // On a calm background the faint logo can be measured too; on texture its known white is safer.
+    if (opacity === FAINT && high - low > 0.02) return { opacity, light: [255, 255, 255] };
+    return { opacity, light: measureLight(image, logo, opacity) };
+  }
+
+  // Logo brightness per colour (bright scenes lose some colour at the 255 limit). Compares pixels
+  // 4 px inside the outline with pixels 4 px outside it: closer ones carry compression halos.
+  function measureLight({ width, height, channels, pixels }, { alpha, size, left, top }, opacity) {
+    const depth = 4, colors = channels < 3 ? 1 : 3;
+    const seen = [0, 0, 0], original = [0, 0, 0];
+    const isLogo = (x, y) => x >= 0 && y >= 0 && x < size && y < size && alpha[y * size + x] >= 0.5;
+    const isDeep = (x, y, inside) => [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]].every(([u, v]) => isLogo(x + u, y + v) === inside);
+    let count = 0;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!isLogo(x, y) || !isLogo(x + u * (depth - 1), y + v * (depth - 1)) || isLogo(x + u * depth, y + v * depth)) continue;
+        const outX = x + u * (2 * depth - 1), outY = y + v * (2 * depth - 1), px = left + outX, py = top + outY;
+        if (!isDeep(x, y, true) || !isDeep(outX, outY, false)) continue;
+        if (px < 0 || py < 0 || px >= width || py >= height) continue;
+        count++;
+        for (let c = 0; c < colors; c++) {
+          seen[c] += pixels[((top + y) * width + left + x) * channels + c];
+          original[c] += pixels[(py * width + px) * channels + c];
+        }
+      }
+    }
+    if (!count) return [255, 255, 255];
+    return seen.map((sum, c) => (sum - (1 - opacity) * original[c]) / opacity / count);
+  }
+
+  // Best position for every known place, then the best shape match among those with a real logo.
   function find(image) {
-    let best = { score: -1 };
+    let best = null;
     for (const { map, size, margin } of candidates(image.width, image.height)) {
       const alpha = resize(maps[map], size);
+      let here = { score: -1 };
       for (let dy = -SEARCH; dy <= SEARCH; dy++) for (let dx = -SEARCH; dx <= SEARCH; dx++) {
         const left = image.width - margin - size + dx, top = image.height - margin - size + dy;
-        const s = score(image, alpha, size, left, top);
-        if (s > best.score) best = { score: s, map, size, left, top, alpha };
+        const s = score(image, alpha, size, left, top) - 0.01 * (Math.abs(dx) + Math.abs(dy));
+        if (s > here.score) here = { score: s, map, size, left, top, alpha };
       }
+      if (here.score <= 0 || (best && here.score <= best.score)) continue;
+      const blend = measureBlend(image, here);
+      if (blend) best = { ...here, ...blend };
     }
     return best;
   }
 
   // Original value of one pixel before the logo was drawn over it.
-  const unblend = (seen, a) => Math.max(0, Math.min(255, (seen - a * 255) / (1 - a)));
-
-  // The logo strength varies by a few percent. Picks the one that leaves no brightness step
-  // between core and background. Outline pixels are skipped: compression halos distort them.
-  function strength({ width, height, channels, pixels }, { alpha, size, left, top }, colors) {
-    const peak = alpha.reduce((a, b) => Math.max(a, b)), pairs = [];
-    const at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : alpha[y * size + x]);
-    const around = [[2, 0], [-2, 0], [0, 2], [0, -2]];
-    const isCore = (x, y) => around.every(([u, v]) => at(x + u, y + v) > 0.9 * peak);
-    const isOutside = (x, y) => [[0, 0], ...around].every(([u, v]) => at(x + u, y + v) <= NOISE);
-    const value = (x, y) => {
-      let sum = 0;
-      const px = left + x, py = top + y;
-      if (px < 0 || py < 0 || px >= width || py >= height) return null;
-      for (let c = 0; c < colors; c++) sum += pixels[(py * width + px) * channels + c];
-      return sum / colors;
-    };
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      if (!isCore(x, y)) continue;
-      for (const [u, v] of around) {
-        let k = 1;
-        while (k < 6 && !isOutside(x + u * k, y + v * k)) k++;
-        const outside = k < 6 ? value(x + u * k, y + v * k) : null;
-        if (outside !== null) pairs.push([value(x, y), at(x, y), outside]);
-      }
-    }
-    let best = 1, least = Infinity;
-    for (let gain = 0.9; gain < 1.1; gain += 0.0025) {
-      let sum = 0;
-      for (const [seen, a, outside] of pairs) sum += (seen - gain * a * 255) / (1 - gain * a) - outside;
-      if (Math.abs(sum) < least) [best, least] = [gain, Math.abs(sum)];
-    }
-    return pairs.length ? best : 1;
-  }
+  const unblend = (seen, a, light) => Math.max(0, Math.min(255, (seen - a * light) / (1 - a)));
 
   // Pixels on the logo outline carry compression halos: rebuild them from clean neighbours.
   function mendOutline({ width, height, channels, pixels }, { alpha, size, left, top }, colors) {
     const at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : alpha[y * size + x]);
     const isEdge = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) =>
-      Math.abs(at(x + u, y + v) - at(x, y)) > 0.08);
+      Math.abs(at(x + u, y + v) - at(x, y)) > 0.16);
     const before = pixels.slice();
     for (let y = -1; y <= size; y++) for (let x = -1; x <= size; x++) {
       if (!isEdge(x, y)) continue;
@@ -130,20 +164,28 @@
     }
   }
 
-  // Changes image.pixels in place. Returns where the logo was, or null when there is none.
-  function remove(image, { mend = true } = {}) {
-    const found = find(image);
-    if (found.score < MIN_SCORE) return null;
+  function removeOne(image, logo) {
     const { width, channels, pixels } = image, colors = channels < 3 ? 1 : 3;
-    found.gain = strength(image, found, colors);
-    for (let y = 0; y < found.size; y++) for (let x = 0; x < found.size; x++) {
-      const a = found.alpha[y * found.size + x];
-      if (a <= NOISE) continue;
-      const i = ((found.top + y) * width + found.left + x) * channels;
-      for (let c = 0; c < colors; c++) pixels[i + c] = Math.round(unblend(pixels[i + c], a * found.gain));
+    for (let y = 0; y < logo.size; y++) for (let x = 0; x < logo.size; x++) {
+      const a = logo.alpha[y * logo.size + x] * logo.opacity;
+      if (!a) continue;
+      const i = ((logo.top + y) * width + logo.left + x) * channels;
+      for (let c = 0; c < colors; c++) pixels[i + c] = Math.round(unblend(pixels[i + c], a, logo.light[c]));
     }
-    if (mend) mendOutline(image, found, colors);
-    return found;
+    mendOutline(image, logo, colors);
+  }
+
+  // Changes image.pixels in place. Returns the logos that were removed (empty when there is none).
+  function remove(image) {
+    const logos = [];
+    const overlaps = (a, b) => Math.abs(a.left - b.left) < a.size && Math.abs(a.top - b.top) < a.size;
+    while (logos.length < MAX_LOGOS) {
+      const logo = find(image);
+      if (!logo || logos.some((done) => overlaps(done, logo))) break;
+      removeOne(image, logo);
+      logos.push(logo);
+    }
+    return logos;
   }
 
   globalThis.GWC = { find, remove, maps, resize };

@@ -28,7 +28,8 @@
     item.append(status);
     try {
       const image = await GWC_PNG.decode(new Uint8Array(await file.arrayBuffer())) || await decodeWithBrowser(file);
-      if (!GWC.remove(image)) {
+      const logos = GWC.remove(image);
+      if (!logos.length) {
         status.textContent = `${file.name}: không tìm thấy logo Gemini, ảnh được giữ nguyên. `
           + "Hãy dùng ảnh gốc tải từ Gemini (chưa cắt, chưa đổi kích thước).";
         return;
@@ -38,7 +39,7 @@
       link.href = URL.createObjectURL(blob);
       link.download = file.name.replace(/\.\w+$/, "") + "_clean.png";
       link.textContent = "Tải ảnh";
-      status.textContent = `${file.name}: ${image.width}×${image.height}, ${megabytes(file.size)} → ${megabytes(blob.size)}. `;
+      status.textContent = `${file.name}: ${image.width}×${image.height}, ${megabytes(file.size)} → ${megabytes(blob.size)}, đã xóa ${logos.length} logo. `;
       status.append(link);
       const preview = new Image();
       preview.src = link.href;
