@@ -1,6 +1,7 @@
 // Lossless PNG reading and writing. Unchanged rows and metadata chunks are kept as they are.
 (() => {
   const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
+  const MAX_PIXELS = 50e6; // Gemini's largest images have about 17 million
   const CHANNELS = { 0: 1, 2: 3, 4: 2, 6: 4 };
 
   const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
@@ -14,8 +15,24 @@
     return ~crc >>> 0;
   }
 
-  async function pipe(bytes, stream) {
-    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  // Reads the whole result, or returns null as soon as it grows beyond `limit` bytes.
+  async function pipe(bytes, stream, limit = Infinity) {
+    const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader(), parts = [];
+    for (let total = 0; ;) {
+      const { done, value } = await reader.read();
+      if (done) return new Uint8Array(await new Blob(parts).arrayBuffer());
+      total += value.length;
+      if (total > limit) {
+        reader.cancel().catch(() => {});
+        return null;
+      }
+      parts.push(value);
+    }
+  }
+
+  // A manipulated file can claim any size and freeze the browser tab.
+  function checkSize(width, height) {
+    if (width * height > MAX_PIXELS) throw Object.assign(new Error("The image is too large"), { tooLarge: true });
   }
 
   function predict(type, a, b, c) {
@@ -52,7 +69,8 @@
     return chunks;
   }
 
-  // Returns null for PNG kinds that are not handled (palette, 16-bit, interlaced, animated).
+  // Returns null for PNG kinds that are not handled (palette, 16-bit, interlaced, animated, or
+  // with more data than the size needs).
   async function decode(bytes) {
     if (!SIGNATURE.every((b, i) => bytes[i] === b)) return null;
     const chunks = readChunks(bytes);
@@ -60,9 +78,11 @@
     const view = new DataView(head.buffer, head.byteOffset);
     const width = view.getUint32(0), height = view.getUint32(4), channels = CHANNELS[head[9]];
     if (head[8] !== 8 || !channels || head[12] || chunks.some((c) => c.type === "acTL")) return null;
-    const packed = await new Blob(chunks.filter((c) => c.type === "IDAT").map((c) => c.data)).arrayBuffer();
-    const raw = await pipe(packed, new DecompressionStream("deflate"));
+    checkSize(width, height);
     const stride = width * channels;
+    const packed = await new Blob(chunks.filter((c) => c.type === "IDAT").map((c) => c.data)).arrayBuffer();
+    const raw = await pipe(packed, new DecompressionStream("deflate"), height * (stride + 1));
+    if (!raw) return null;
     if (raw.length < height * (stride + 1)) throw new Error("The PNG file is damaged");
     const pixels = new Uint8Array(height * stride), filters = new Uint8Array(height);
     for (let y = 0; y < height; y++) {
@@ -107,5 +127,5 @@
     return new Uint8Array(await new Blob(parts).arrayBuffer());
   }
 
-  globalThis.GWC_PNG = { decode, encode, fromPixels, crc32 };
+  globalThis.GWC_PNG = { MAX_PIXELS, checkSize, decode, encode, fromPixels, crc32 };
 })();

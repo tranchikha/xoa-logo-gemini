@@ -38,6 +38,7 @@
   // JPEG, WebP and rare PNG kinds: let the browser decode them, then save as PNG.
   async function decodeWithBrowser(file) {
     const bitmap = await createImageBitmap(file);
+    GWC_PNG.checkSize(bitmap.width, bitmap.height);
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const context = canvas.getContext("2d");
     context.drawImage(bitmap, 0, 0);
@@ -77,7 +78,9 @@
       preview.alt = `Ảnh đã xóa logo: ${file.name}`;
       item.append(preview);
     } catch (error) {
-      status.textContent = `${file.name}: không đọc được ảnh (${error.message}).`;
+      status.textContent = error.tooLarge
+        ? `${file.name}: ảnh quá lớn, tối đa ${GWC_PNG.MAX_PIXELS / 1e6} triệu pixel.`
+        : `${file.name}: không đọc được ảnh (${error.message}).`;
     }
   }
 
