@@ -251,5 +251,5 @@
     return logos;
   }
 
-  globalThis.GWC = { find, remove, maps, resize };
+  globalThis.GWC = { find, remove, score, maps, resize };
 })();
