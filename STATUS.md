@@ -3,7 +3,7 @@
 Done: PNG core, logo detection and removal, page, ZIP download, tests, licenses. v1.2 was checked by eye on 53 real
 1344x756 images and in Edge. Other image sizes are covered by synthetic tests only.
 
-Remaining: repeat `/code-security-check` before a release (last run 2026-12-29 on v1.2, only low findings); deployed on Cloudflare Workers from `main` (see README).
+Remaining: repeat `/code-security-check` before a release (last run 2026-12-29 on v1.2; S1 and S2 fixed since); deployed on Cloudflare Workers from `main` (see README).
 
 ## Fixed bugs (tests in `test/clean.test.mjs`)
 
@@ -15,3 +15,5 @@ Remaining: repeat `/code-security-check` before a release (last run 2026-12-29 o
 | B4 | v1.0 | Images edited twice in Gemini carry two logos; only one was removed | `B4: removes both logos ...` |
 | B5 | v1.1 | A second logo of unusual size and place (39 px, resized with the image) was left behind | `B5: removes a second logo ...` |
 | B6 | v1.1 | A chance bright patch at a logo place was changed (about 1 in 800 random crops) | `B6: blotchy ground ...` |
+| S1 | v1.3 | A manipulated PNG could claim a huge size and freeze the browser tab | `S1: ...` in `test/safety.test.mjs` |
+| S2 | v1.3 | No Content-Security-Policy | `S2: ...` in `test/safety.test.mjs` |

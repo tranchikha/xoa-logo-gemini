@@ -11,11 +11,12 @@ Open `index.html` in a current browser and drop images in. No install, no upload
 - **How:** the logo is a light overlay, so the pixels under it are computed back from its shape, opacity
   (30% or 50%) and brightness, measured in each image. Several logos in one image are all removed.
   Only the 1-2 px outline, damaged by compression, is filled from its neighbours.
-- **Limits:** use the original download. Cropped or resized images are reported as "no logo found" and left alone.
+- **Privacy:** the page's Content-Security-Policy makes the browser block every connection to other servers.
+- **Limits:** at most 50 million pixels per image. Use the original download. Cropped or resized images are reported as "no logo found" and left alone.
   The invisible SynthID mark is not targeted; the image can still be identified as AI-made.
 
 Deploy on Cloudflare Workers (static files, `wrangler.jsonc`), connected to this repository: project name
-`xoa-logo-gemini`, build command `mkdir -p dist && cp -r index.html *.js NOTICE.md licenses dist/`,
+`xoa-logo-gemini`, build command `mkdir -p dist && cp -r index.html _headers *.js NOTICE.md licenses dist/`,
 deploy command `npx wrangler deploy`
 
 Tests (Node.js 22 or later): `node --test`
