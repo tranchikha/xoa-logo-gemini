@@ -15,44 +15,93 @@ function scene(width, height) {
   return GWC_PNG.fromPixels(width, height, 3, pixels);
 }
 
-function stamp(image, map, size, margin, gain = 1) {
-  const alpha = GWC.resize(GWC.maps[map], size);
+// Rough ground: random light and dark patches of a few pixels, like soil or grass.
+function rough(width, height) {
+  const image = scene(width, height);
+  const random = (x, y) => (Math.imul(Math.imul(x, 374761393) ^ Math.imul(y, 668265263), 1274126177) >>> 24) / 255 - 0.5;
+  for (let i = 0; i < width * height; i++) {
+    const x = i % width, y = Math.floor(i / width);
+    const bump = 110 * random(x >> 2, y >> 1) + 50 * random(x >> 1, (y >> 1) + 9999);
+    for (let c = 0; c < 3; c++) image.pixels[i * 3 + c] = Math.max(0, Math.min(255, image.pixels[i * 3 + c] + bump));
+  }
+  return image;
+}
+
+const FAINT = 0.3, STRONG = 0.502;
+function stamp(image, { map, size, margin, opacity, light = 255 }) {
+  const alpha = GWC.resize(GWC.maps[map], size), peak = Math.max(...alpha);
   for (let i = 0; i < size * size; i++) {
-    const a = alpha[i] * gain, y = image.height - margin - size + Math.floor(i / size);
+    const shape = alpha[i] / peak, a = shape < 0.035 ? 0 : shape * opacity;
+    const y = image.height - margin - size + Math.floor(i / size);
     const at = (y * image.width + image.width - margin - size + (i % size)) * 3;
-    for (let c = at; c < at + 3; c++) image.pixels[c] = Math.round(a * 255 + (1 - a) * image.pixels[c]);
+    for (let c = at; c < at + 3; c++) image.pixels[c] = Math.min(255, Math.round(a * light + (1 - a) * image.pixels[c]));
   }
 }
 
-const cases = [
+// Mean error over the logo box; also checks that nothing outside it changed.
+function errorInside(original, image, logos) {
+  const { width, height, pixels } = image;
+  assert.deepEqual([width * height * 3, pixels.length], [original.length, original.length]);
+  let sum = 0, count = 0;
+  for (let i = 0; i < original.length; i++) {
+    const x = Math.floor(i / 3) % width, y = Math.floor(i / 3 / width), diff = Math.abs(original[i] - pixels[i]);
+    const inside = logos.some(({ left, top, size }) => x >= left - 1 && x <= left + size && y >= top - 1 && y <= top + size);
+    if (!inside) assert.equal(diff, 0, "a pixel outside the logo changed");
+    else count++;
+    sum += diff;
+  }
+  return sum / count;
+}
+
+const place = (width, height, { size, margin }) => [size, width - margin - size, height - margin - size];
+const at = (logo) => [logo.size, logo.left, logo.top];
+
+for (const [map, width, height, size, margin] of [
   ["old48", 1024, 1024, 48, 32], ["old96", 2048, 2048, 96, 64], ["new96", 2816, 1536, 96, 192],
-  ["new96", 1376, 768, 48, 96], ["new36", 1024, 559, 36, 70],
-  ["old48", 1344, 756, 48, 96], // first user sample: old mask at the new place, 2% stronger
-];
-for (const [map, width, height, size, margin] of cases) {
-  test(`removes ${map} at ${size}px/${margin}px from ${width}x${height}`, () => {
-    const original = scene(width, height).pixels, image = scene(width, height);
-    stamp(image, map, size, margin, 1.02);
+  ["new96", 1376, 768, 48, 96], ["new36", 1024, 559, 36, 70], ["old48", 1344, 756, 48, 96],
+]) {
+  for (const [name, opacity, light] of [["a faint", FAINT, 255], ["a strong", STRONG, 255], ["an extra bright", STRONG, 290]]) {
+    // B2: faint logos left a dark star. B3: strong logos vary in brightness and left a pale star.
+    test(`removes ${name} ${map} logo at ${size}px/${margin}px from ${width}x${height}`, () => {
+      const original = scene(width, height).pixels, image = scene(width, height), logo = { map, size, margin, opacity, light };
+      stamp(image, logo);
+      const found = GWC.remove(image);
+      assert.deepEqual(found.map(at), [place(width, height, logo)]);
+      const error = errorInside(original, image, found);
+      assert.ok(error < 2.5, `mean error ${error}`);
+    });
+  }
+}
+
+const here = { map: "old48", size: 48, margin: 96 };
+for (const opacity of [FAINT, STRONG]) {
+  test(`B1: finds a logo of opacity ${opacity} on rough ground (was "no logo found")`, () => {
+    const original = rough(1344, 756).pixels, image = rough(1344, 756);
+    stamp(image, { ...here, opacity });
     const found = GWC.remove(image);
-    assert.deepEqual([found?.size, found?.left, found?.top], [size, width - margin - size, height - margin - size]);
-    let worst = 0, sum = 0;
-    for (let i = 0; i < original.length; i++) {
-      const x = Math.floor(i / 3) % width, y = Math.floor(i / 3 / width), diff = Math.abs(original[i] - image.pixels[i]);
-      const inside = x >= found.left - 1 && x <= found.left + size && y >= found.top - 1 && y <= found.top + size;
-      if (!inside) assert.equal(diff, 0, "a pixel outside the logo changed");
-      worst = Math.max(worst, diff);
-      sum += diff;
-    }
-    assert.ok(worst <= 12, `worst error ${worst}`);
-    assert.ok(sum / (size * size * 3) < 2.5, `mean error ${sum / (size * size * 3)}`);
+    assert.deepEqual(found.map(at), [place(1344, 756, here)]);
+    assert.equal(found[0].opacity, opacity);
+    const error = errorInside(original, image, found);
+    assert.ok(error < 12, `mean error ${error}`);
   });
 }
 
-test("leaves an image without a logo alone", () => {
-  const image = scene(1344, 756), before = image.pixels.slice();
-  assert.equal(GWC.remove(image), null);
-  assert.deepEqual(image.pixels, before);
+test("B4: removes both logos of an image that was edited twice (only one was removed)", () => {
+  const original = scene(1344, 756).pixels, image = scene(1344, 756), corner = { map: "old48", size: 48, margin: 32 };
+  stamp(image, { ...here, opacity: FAINT });
+  stamp(image, { ...corner, opacity: STRONG });
+  const found = GWC.remove(image);
+  assert.deepEqual(found.map(at).sort(), [place(1344, 756, here), place(1344, 756, corner)].sort());
+  assert.ok(errorInside(original, image, found) < 2.5);
 });
+
+for (const [name, make] of [["smooth", scene], ["rough", rough]]) {
+  test(`leaves a ${name} image without a logo alone`, () => {
+    const image = make(1344, 756), before = image.pixels.slice();
+    assert.deepEqual(GWC.remove(image), []);
+    assert.deepEqual(image.pixels, before);
+  });
+}
 
 test("PNG round trip keeps pixels and metadata chunks", async () => {
   const image = scene(50, 40);
