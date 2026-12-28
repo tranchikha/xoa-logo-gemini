@@ -107,5 +107,5 @@
     return new Uint8Array(await new Blob(parts).arrayBuffer());
   }
 
-  globalThis.GWC_PNG = { decode, encode, fromPixels };
+  globalThis.GWC_PNG = { decode, encode, fromPixels, crc32 };
 })();
