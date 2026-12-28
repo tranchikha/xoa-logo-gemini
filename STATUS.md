@@ -1,6 +1,6 @@
 # Status
 
-Done: PNG core, logo detection and removal, page, tests, licenses. v1.1 was checked by eye on 53 real
+Done: PNG core, logo detection and removal, page, tests, licenses. v1.2 was checked by eye on 53 real
 1344x756 images and in Edge. Other image sizes are covered by synthetic tests only.
 
 Remaining: run `/code-security-check` before any release (never run so far); no remote repository yet.
@@ -13,3 +13,5 @@ Remaining: run `/code-security-check` before any release (never run so far); no 
 | B2 | v1.0 | Faint logos (30% opacity) were reported as removed but left a dark star | `removes a faint ...` |
 | B3 | v1.0 | Strong logos brighter than expected left a pale star | `removes an extra bright ...` |
 | B4 | v1.0 | Images edited twice in Gemini carry two logos; only one was removed | `B4: removes both logos ...` |
+| B5 | v1.1 | A second logo of unusual size and place (39 px, resized with the image) was left behind | `B5: removes a second logo ...` |
+| B6 | v1.1 | A chance bright patch at a logo place was changed (about 1 in 800 random crops) | `B6: blotchy ground ...` |
