@@ -1,6 +1,6 @@
 # Gemini logo cleaner
 
-Removes the visible Gemini sparkle from your own Gemini / Nano Banana images.
+Removes the visible Gemini sparkle from your own Gemini / Nano Banana images and Gemini videos.
 Open `index.html` in a current browser and drop images in. No install, no upload.
 
 - **Same size:** the image is never cropped or resized. Only the logo area (about 50x50 px on a
@@ -12,6 +12,8 @@ Open `index.html` in a current browser and drop images in. No install, no upload
   (30% or 50%) and brightness, measured in each image. Several logos in one image are all removed.
   Only the 1-2 px outline, damaged by compression, is filled from its neighbours.
 - **Privacy:** the page's Content-Security-Policy makes the browser block every connection to other servers.
+- **Videos:** MP4, MOV and WebM in current Chrome or Edge. The logo is learned from up to 120 frames of the clip.
+  Video must be encoded again (H.264, at least 4 times the source bitrate); the sound is copied. Checked on 1080p Gemini clips.
 - **Limits:** at most 50 million pixels per image. Use the original download. Cropped or resized images are reported as "no logo found" and left alone.
   The invisible SynthID mark is not targeted; the image can still be identified as AI-made.
 
@@ -21,4 +23,4 @@ deploy command `npx wrangler deploy`
 
 Tests (Node.js 22 or later): `node --test`
 
-Licenses: [LICENSE_INFO.md](LICENSE_INFO.md), [NOTICE.md](NOTICE.md), [full text](licenses/GeminiWatermarkTool-MIT.txt)
+Licenses: [LICENSE_INFO.md](LICENSE_INFO.md), [NOTICE.md](NOTICE.md), full texts: [MIT](licenses/GeminiWatermarkTool-MIT.txt), [MPL-2.0](licenses/Mediabunny-MPL-2.0.txt)

@@ -1,7 +1,11 @@
 # Status
 
-Done: PNG core, logo detection and removal, page, ZIP download, tests, licenses. v1.2 was checked by eye on 53 real
+Done: PNG core, logo detection and removal, page, ZIP download, video cleaning (Mediabunny), tests, licenses. v1.2 was checked by eye on 53 real
 1344x756 images and in Edge. Other image sizes are covered by synthetic tests only.
+
+Video: checked on two real 1920x1080 clips (dark room, still and moving camera); other sizes only with synthetic
+tests. The browser part (`video.js`) has no automatic test. Manual test: drop an original Gemini clip into the page;
+expected: a `_clean.mp4` without logo, same size, length, colours and sound; dropping that result again says "no logo".
 
 Remaining: repeat `/code-security-check` before a release (last run 2026-12-29 on v1.2; S1 and S2 fixed since); deployed on Cloudflare Workers from `main` (see README).
 
