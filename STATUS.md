@@ -3,7 +3,7 @@
 Done: PNG core, logo detection and removal, page, tests, licenses. v1.2 was checked by eye on 53 real
 1344x756 images and in Edge. Other image sizes are covered by synthetic tests only.
 
-Remaining: run `/code-security-check` before any release (never run so far); no remote repository yet.
+Remaining: run `/code-security-check` before any release (never run so far); connect Cloudflare Pages (see README).
 
 ## Fixed bugs (tests in `test/clean.test.mjs`)
 
