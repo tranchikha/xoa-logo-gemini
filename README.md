@@ -1,0 +1,17 @@
+# Gemini logo cleaner
+
+Removes the visible Gemini sparkle from your own Gemini / Nano Banana images.
+Open `index.html` in a current browser and drop images in. No install, no upload.
+
+- **Same size:** the image is never cropped or resized. Only the logo area (about 50x50 px on a
+  1344x756 image) changes; every other pixel stays identical for PNG input.
+- **Lossless output:** always PNG. Metadata chunks of PNG input are kept. JPEG and WebP input is saved
+  as PNG so that nothing is compressed again; the file gets larger and its metadata is not carried over.
+- **How:** the logo is a white overlay, so the pixels under it are computed back with a measured mask.
+  Only the 1-2 px outline, damaged by compression, is filled from its neighbours.
+- **Limits:** use the original download. Cropped or resized images are reported as "no logo found" and left alone.
+  The invisible SynthID mark is not targeted; the image can still be identified as AI-made.
+
+Tests (Node.js 22 or later): `node --test`
+
+Licenses: [LICENSE_INFO.md](LICENSE_INFO.md), [NOTICE.md](NOTICE.md), [full text](licenses/GeminiWatermarkTool-MIT.txt)
