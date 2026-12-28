@@ -3,6 +3,7 @@
   const SEARCH = 3;
   const NOISE = 0.035; // the masks are measured, so their empty area is not exactly 0
   // Two kinds of logo exist. The faint one is plain white; the strong one varies in brightness.
+  const MIN_SCORE = 0.15; // real logos scored 0.21 and more, chance matches 0.08 and less
   const FAINT = 0.3, STRONG = 0.502;
   const MAX_LOGOS = 3; // an image edited again in Gemini can carry more than one
 
@@ -132,23 +133,85 @@
         const s = score(image, alpha, size, left, top) - 0.01 * (Math.abs(dx) + Math.abs(dy));
         if (s > here.score) here = { score: s, map, size, left, top, alpha };
       }
-      if (here.score <= 0 || (best && here.score <= best.score)) continue;
+      if (here.score < MIN_SCORE || (best && here.score <= best.score)) continue;
       const blend = measureBlend(image, here);
       if (blend) best = { ...here, ...blend };
     }
     return best;
   }
 
+  // How clearly the area inside the outline is brighter than outside: mean share / its spread.
+  // Places without a logo stayed below 1.2 in 52 real photos; the resized logo of B5 reached 3.7.
+  function clarity({ width, channels, pixels }, pairs, left, top) {
+    const green = channels < 3 ? 0 : 1, sums = [0, 0, 0, 0], counts = [0, 0, 0, 0];
+    let sum = 0, squares = 0;
+    for (const [x, y, u, v, quarter] of pairs) {
+      const outside = pixels[((top + v) * width + left + u) * channels + green];
+      const gain = pixels[((top + y) * width + left + x) * channels + green] - outside;
+      const share = Math.max(-1, Math.min(1, gain / (258 - outside)));
+      sums[quarter] += share;
+      counts[quarter]++;
+      sum += share;
+      squares += share * share;
+    }
+    if (sums.some((q, i) => q < 0.15 * counts[i])) return 0;
+    const mean = sum / pairs.length;
+    return mean / Math.sqrt(squares / pairs.length - mean * mean + 1e-4);
+  }
+
+  function outlinePairs(alpha, size) {
+    const at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : alpha[y * size + x]);
+    const pairs = [], step = 3;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      if (at(x, y) < 0.9) continue;
+      for (const [u, v] of [[x + step, y], [x - step, y], [x, y + step], [x, y - step]]) {
+        if (at(u, v) < 0.05) pairs.push([x, y, u, v, (x * 2 >= size) + 2 * (y * 2 >= size)]);
+      }
+    }
+    return pairs.filter((_, i) => i % 2 === 0);
+  }
+
+  // Slower search of the bottom right corner for a logo of unusual size or place, as left behind
+  // when Gemini redraws an image that already had one.
+  function findAnywhere(image) {
+    const { width, height } = image, scale = Math.min(width, height) > 1024 ? 2 : 1, edge = 3;
+    let best = { clear: 1 }; // the coarse grid can miss the peak; the final check is stricter
+    for (let size = 28 * scale; size <= 60 * scale; size += 2 * scale) {
+      const pairs = outlinePairs(resize(maps.old96, size), size);
+      for (let top = Math.max(edge, height - 200 * scale); top <= height - size - edge; top += 2) {
+        for (let left = Math.max(edge, width - 200 * scale); left <= width - size - edge; left += 2) {
+          const clear = clarity(image, pairs, left, top);
+          if (clear > best.clear) best = { clear, size, left, top };
+        }
+      }
+    }
+    if (!best.size) return null;
+    let exact = { score: -1 };
+    for (let size = best.size - 3; size <= best.size + 3; size++) {
+      const alpha = resize(maps.old96, size);
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const left = best.left + dx, top = best.top + dy, s = score(image, alpha, size, left, top);
+        if (s > exact.score) exact = { score: s, map: "old96", size, left, top, alpha };
+      }
+    }
+    if (exact.score < MIN_SCORE || clarity(image, outlinePairs(exact.alpha, exact.size), exact.left, exact.top) < 1.4) return null;
+    const blend = measureBlend(image, exact);
+    return blend ? { ...exact, ...blend, soft: true } : null;
+  }
+
   // Original value of one pixel before the logo was drawn over it.
   const unblend = (seen, a, light) => Math.max(0, Math.min(255, (seen - a * light) / (1 - a)));
 
   // Pixels on the logo outline carry compression halos: rebuild them from clean neighbours.
-  function mendOutline({ width, height, channels, pixels }, { alpha, size, left, top }, colors) {
+  function mendOutline({ width, height, channels, pixels }, { alpha, size, left, top, soft }, colors) {
     const at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : alpha[y * size + x]);
-    const isEdge = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) =>
+    const isStep = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) =>
       Math.abs(at(x + u, y + v) - at(x, y)) > 0.16);
+    // A logo that was resized together with the image has a wider, blurred outline.
+    const isEdge = (x, y) => isStep(x, y) || (soft && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => isStep(x + u, y + v)));
     const before = pixels.slice();
-    for (let y = -1; y <= size; y++) for (let x = -1; x <= size; x++) {
+    const rim = soft ? 2 : 1;
+    for (let y = -rim; y < size + rim; y++) for (let x = -rim; x < size + rim; x++) {
       if (!isEdge(x, y)) continue;
       for (let c = 0; c < colors; c++) {
         let sum = 0, total = 0;
@@ -180,7 +243,7 @@
     const logos = [];
     const overlaps = (a, b) => Math.abs(a.left - b.left) < a.size && Math.abs(a.top - b.top) < a.size;
     while (logos.length < MAX_LOGOS) {
-      const logo = find(image);
+      const logo = find(image) || findAnywhere(image);
       if (!logo || logos.some((done) => overlaps(done, logo))) break;
       removeOne(image, logo);
       logos.push(logo);
