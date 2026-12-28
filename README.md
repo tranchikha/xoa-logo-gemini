@@ -7,6 +7,7 @@ Open `index.html` in a current browser and drop images in. No install, no upload
   1344x756 image) changes; every other pixel stays identical for PNG input.
 - **Lossless output:** always PNG. Metadata chunks of PNG input are kept. JPEG and WebP input is saved
   as PNG so that nothing is compressed again; the file gets larger and its metadata is not carried over.
+- **Many images:** with two or more results, one button downloads them all as a ZIP, built in the browser.
 - **How:** the logo is a light overlay, so the pixels under it are computed back from its shape, opacity
   (30% or 50%) and brightness, measured in each image. Several logos in one image are all removed.
   Only the 1-2 px outline, damaged by compression, is filled from its neighbours.

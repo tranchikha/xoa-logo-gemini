@@ -1,9 +1,9 @@
 # Status
 
-Done: PNG core, logo detection and removal, page, tests, licenses. v1.2 was checked by eye on 53 real
+Done: PNG core, logo detection and removal, page, ZIP download, tests, licenses. v1.2 was checked by eye on 53 real
 1344x756 images and in Edge. Other image sizes are covered by synthetic tests only.
 
-Remaining: repeat `/code-security-check` before a release (last run 2026-12-29 on v1.2, only low findings); connect Cloudflare Workers (see README).
+Remaining: repeat `/code-security-check` before a release (last run 2026-12-29 on v1.2, only low findings); deployed on Cloudflare Workers from `main` (see README).
 
 ## Fixed bugs (tests in `test/clean.test.mjs`)
 
