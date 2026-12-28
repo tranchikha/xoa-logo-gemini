@@ -6,15 +6,15 @@
   const bulk = document.getElementById("bulk");
   const all = document.getElementById("all");
   const note = document.getElementById("note");
-  const results = []; // { name, blob } of every cleaned image
+  const results = []; // { name, blob } of every cleaned file
   let waiting = 0, packing = false;
   const megabytes = (n) => `${(n / 1048576).toFixed(2)} MB`;
 
   function showBulk() {
     bulk.hidden = results.length < 2;
     all.disabled = waiting > 0 || packing;
-    all.textContent = `Tải tất cả ${results.length} ảnh (.zip)`;
-    note.textContent = packing ? "Đang tạo file ZIP…" : waiting ? `Còn ${waiting} ảnh đang xử lý…` : "";
+    all.textContent = `Tải tất cả ${results.length} file (.zip)`;
+    note.textContent = packing ? "Đang tạo file ZIP…" : waiting ? `Còn ${waiting} file đang xử lý…` : "";
   }
 
   async function downloadAll() {
@@ -24,11 +24,11 @@
     try {
       const link = document.createElement("a");
       link.href = URL.createObjectURL(await GWC_ZIP.pack(results));
-      link.download = "anh_da_xoa_logo.zip";
+      link.download = "da_xoa_logo.zip";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     } catch {
-      problem = "Không tạo được file ZIP (có thể quá lớn). Hãy tải từng ảnh.";
+      problem = "Không tạo được file ZIP (có thể quá lớn). Hãy tải từng file.";
     }
     packing = false;
     showBulk();
@@ -53,6 +53,43 @@
     return GWC_PNG.fromPixels(width, height, 3, rgb);
   }
 
+  const isVideo = (file) => file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(file.name);
+
+  function addResult(status, name, blob, text) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    results.push({ name, blob });
+    status.textContent = text;
+    status.append(link);
+    return link;
+  }
+
+  async function cleanVideo(file, item) {
+    const status = document.createElement("div");
+    status.textContent = `${file.name}: đang đọc video…`;
+    item.append(status);
+    try {
+      const result = await GWC_VIDEO.clean(file, (part) => {
+        status.textContent = `${file.name}: đang xử lý ${Math.floor(part * 100)}%…`;
+      });
+      if (!result) {
+        status.textContent = `${file.name}: không tìm thấy logo Gemini, video được giữ nguyên. `
+          + "Hãy dùng video gốc (chưa cắt khung hình, chưa đổi kích thước).";
+        return;
+      }
+      const { blob, width, height } = result, name = file.name.replace(/\.\w+$/, "") + "_clean.mp4";
+      const link = addResult(status, name, blob, `${file.name}: ${width}×${height}, ${megabytes(file.size)} → ${megabytes(blob.size)}. `);
+      link.textContent = "Tải video";
+      const preview = document.createElement("video");
+      preview.controls = true;
+      preview.src = link.href;
+      item.append(preview);
+    } catch (error) {
+      status.textContent = `${file.name}: không xử lý được video (${error.message}). Hãy thử Chrome hoặc Edge bản mới.`;
+    }
+  }
+
   async function clean(file, item) {
     const status = document.createElement("div");
     status.textContent = `${file.name}: đang xử lý…`;
@@ -66,13 +103,9 @@
         return;
       }
       const blob = new Blob([await GWC_PNG.encode(image)], { type: "image/png" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = file.name.replace(/\.\w+$/, "") + "_clean.png";
+      const link = addResult(status, file.name.replace(/\.\w+$/, "") + "_clean.png", blob,
+        `${file.name}: ${image.width}×${image.height}, ${megabytes(file.size)} → ${megabytes(blob.size)}, đã xóa ${logos.length} logo. `);
       link.textContent = "Tải ảnh";
-      results.push({ name: link.download, blob });
-      status.textContent = `${file.name}: ${image.width}×${image.height}, ${megabytes(file.size)} → ${megabytes(blob.size)}, đã xóa ${logos.length} logo. `;
-      status.append(link);
       const preview = new Image();
       preview.src = link.href;
       preview.alt = `Ảnh đã xóa logo: ${file.name}`;
@@ -91,7 +124,7 @@
       const item = document.createElement("section");
       item.className = "item";
       list.prepend(item);
-      await clean(file, item);
+      await (isVideo(file) ? cleanVideo : clean)(file, item);
       waiting--;
       showBulk();
     }

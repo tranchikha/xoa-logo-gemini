@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Only this site's own scripts may run, and nothing may be sent anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Xóa logo Gemini</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231657c4'/%3E%3Cg transform='rotate(-45 16 16)'%3E%3Crect x='4' y='9.5' width='24' height='13' rx='3' fill='%23fff'/%3E%3Cpath d='M13 9.5H7a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h6z' fill='%23ff7a8a'/%3E%3C/g%3E%3C/svg%3E">
@@ -17,20 +17,23 @@
   #all { font: inherit; font-weight: 600; padding: .6rem 1.2rem; border: 0; border-radius: 8px; background: var(--accent); color: light-dark(#fff, #111); cursor: pointer; }
   #all:disabled { opacity: .5; cursor: default; }
   .item { margin: 1.5rem 0; padding-top: 1rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-  .item img { display: block; max-width: 100%; max-height: 70vh; margin-top: .75rem; border-radius: 6px; }
+  .item img, .item video { display: block; max-width: 100%; max-height: 70vh; margin-top: .75rem; border-radius: 6px; }
   .item a { color: var(--accent); font-weight: 600; }
 </style>
 </head>
 <body>
-<h1>Xóa logo Gemini khỏi ảnh</h1>
-<label id="drop"><input type="file" id="pick" accept="image/png,image/jpeg,image/webp" multiple>
-  Kéo thả ảnh vào đây, hoặc bấm để chọn (chọn nhiều ảnh được)</label>
-<p>Ảnh được xử lý ngay trên máy, không gửi đi đâu. Kết quả luôn là PNG không nén mất dữ liệu.</p>
+<h1>Xóa logo Gemini khỏi ảnh và video</h1>
+<label id="drop"><input type="file" id="pick" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" multiple>
+  Kéo thả ảnh hoặc video vào đây, hoặc bấm để chọn (chọn nhiều file được)</label>
+<p>Mọi thứ được xử lý ngay trên máy, không gửi đi đâu. Ảnh được lưu thành PNG không nén mất dữ liệu.
+  Video phải nén lại thành MP4 chất lượng cao, âm thanh giữ nguyên.</p>
 <p id="bulk" hidden><button type="button" id="all"></button> <span id="note" role="status"></span></p>
 <main id="list" aria-live="polite"></main>
 <script src="alpha.js"></script>
 <script src="png.js"></script>
 <script src="watermark.js"></script>
+<script src="videologo.js"></script>
+<script src="video.js"></script>
 <script src="zip.js"></script>
 <script src="app.js"></script>
 </body>
