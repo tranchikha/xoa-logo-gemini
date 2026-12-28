@@ -13,8 +13,9 @@ Open `index.html` in a current browser and drop images in. No install, no upload
 - **Limits:** use the original download. Cropped or resized images are reported as "no logo found" and left alone.
   The invisible SynthID mark is not targeted; the image can still be identified as AI-made.
 
-Deploy on Cloudflare Pages, connected to this repository: production branch `main`, no framework preset,
-output directory `dist`, build command `mkdir -p dist && cp -r index.html *.js NOTICE.md licenses dist/`
+Deploy on Cloudflare Workers (static files, `wrangler.jsonc`), connected to this repository: project name
+`xoa-logo-gemini`, build command `mkdir -p dist && cp -r index.html *.js NOTICE.md licenses dist/`,
+deploy command `npx wrangler deploy`
 
 Tests (Node.js 22 or later): `node --test`
 

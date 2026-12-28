@@ -1,0 +1,6 @@
+{
+  // Cloudflare Workers, static files only. "name" must match the project name in the dashboard.
+  "name": "xoa-logo-gemini",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}
