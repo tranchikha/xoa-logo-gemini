@@ -37,6 +37,8 @@
   function candidates(width, height) {
     const long = Math.max(width, height), short = Math.min(width, height);
     const places = short > 1024 ? [[96, 192], [96, 64]] : [[48, 32], [48, 96]];
+    // Images enlarged after the logo was drawn, seen at 2720x1530: 102 px logo, 204 px margin.
+    if (short > 1024 && long > 2560) places.push([Math.round((96 * long) / 2560), Math.round((192 * long) / 2560), ["new96"]]);
     if (short <= 1024) {
       for (const source of [2752, 2816, 2848]) {
         const size = Math.round((96 * long) / source);
@@ -44,8 +46,8 @@
       }
     }
     const exact = { 36: ["new36"], 48: ["old48", "new96"], 96: ["old96", "new96"] };
-    return places.flatMap(([size, margin]) =>
-      (exact[size] || ["old96", "new96"]).map((map) => ({ map, size, margin })));
+    return places.flatMap(([size, margin, only]) =>
+      (only || exact[size] || ["old96", "new96"]).map((map) => ({ map, size, margin })));
   }
 
   // Correlates brightness steps in the image with those of the logo (1 = same shape).
@@ -68,11 +70,23 @@
     return image ? both / Math.sqrt(image * logo) : 0;
   }
 
+  // How much of the logo shape is left (0 = none) after undoing a white logo of this opacity.
+  function leftover({ width, channels, pixels }, { alpha, size, left, top }, opacity) {
+    const patch = { width: size, height: size, channels: 1, pixels: new Float32Array(size * size) };
+    for (let i = 0; i < size * size; i++) {
+      const at = ((top + Math.floor(i / size)) * width + left + (i % size)) * channels, a = alpha[i] * opacity;
+      const light = channels < 3 ? pixels[at] : (pixels[at] + 2 * pixels[at + 1] + pixels[at + 2]) / 4;
+      patch.pixels[i] = (light - a * 255) / (1 - a);
+    }
+    return Math.abs(score(patch, alpha, size, 0, 0));
+  }
+
   // Compares pixels just inside the outline with those just outside. Texture averages out, a logo
   // does not: it brightens all four quarters by the same share. Null when that is not the case.
   function measureBlend(image, logo) {
-    const { width, height, channels, pixels } = image, { alpha, size, left, top } = logo;
-    const step = Math.max(3, Math.round(size / 24)), colors = channels < 3 ? 1 : 3;
+    const { width, height, channels, pixels } = image, { map, alpha, size, left, top } = logo;
+    const enlarged = size > maps[map].size; // its outline is soft: a wider step is needed to cross it
+    const step = Math.max(3, Math.round(size / (enlarged ? 16 : 24))), colors = channels < 3 ? 1 : 3;
     const quarters = [[], [], [], []];
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
       if (alpha[y * size + x] < 0.97) continue;
@@ -91,7 +105,9 @@
     const shares = quarters.map((q) => q.sort((a, b) => a - b)[q.length >> 1]);
     const low = Math.min(...shares), high = Math.max(...shares), middle = (shares[0] + shares[1] + shares[2] + shares[3]) / 4;
     if (low < 0.1 || middle < 0.2 || middle > 0.75) return null;
-    const opacity = middle < 0.38 ? FAINT : STRONG;
+    // Too few pairs fit a soft outline to average out rough ground: try both opacities instead.
+    const faint = enlarged ? leftover(image, logo, FAINT) < leftover(image, logo, STRONG) : middle < 0.38;
+    const opacity = faint ? FAINT : STRONG;
     // On a calm background the faint logo can be measured too; on texture its known white is safer.
     if (opacity === FAINT && high - low > 0.02) return { opacity, light: [255, 255, 255] };
     return { opacity, light: measureLight(image, logo, opacity) };

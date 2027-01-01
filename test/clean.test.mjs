@@ -16,12 +16,12 @@ function scene(width, height) {
 }
 
 // Rough ground: random light and dark patches of a few pixels, like soil or grass.
-function rough(width, height) {
+function rough(width, height, strength = 1) {
   const image = scene(width, height);
   const random = (x, y) => (Math.imul(Math.imul(x, 374761393) ^ Math.imul(y, 668265263), 1274126177) >>> 24) / 255 - 0.5;
   for (let i = 0; i < width * height; i++) {
     const x = i % width, y = Math.floor(i / width);
-    const bump = 110 * random(x >> 2, y >> 1) + 50 * random(x >> 1, (y >> 1) + 9999);
+    const bump = strength * (110 * random(x >> 2, y >> 1) + 50 * random(x >> 1, (y >> 1) + 9999));
     for (let c = 0; c < 3; c++) image.pixels[i * 3 + c] = Math.max(0, Math.min(255, image.pixels[i * 3 + c] + bump));
   }
   return image;
@@ -61,7 +61,7 @@ const at = (logo) => [logo.size, logo.left, logo.top];
 
 for (const [map, width, height, size, margin] of [
   ["old48", 1024, 1024, 48, 32], ["old96", 2048, 2048, 96, 64], ["new96", 2816, 1536, 96, 192],
-  ["new96", 1376, 768, 48, 96], ["new36", 1024, 559, 36, 70], ["old48", 1344, 756, 48, 96],
+  ["new96", 1376, 768, 48, 96], ["new36", 1024, 559, 36, 70], ["old48", 1344, 756, 48, 96], ["new96", 2720, 1530, 102, 204],
 ]) {
   for (const [name, opacity, light] of [["a faint", FAINT, 255], ["a strong", STRONG, 255], ["an extra bright", STRONG, 290]]) {
     // B2: faint logos left a dark star. B3: strong logos vary in brightness and left a pale star.
@@ -109,6 +109,17 @@ for (const [name, make, limit] of [["smooth", scene, 2.5], ["rough", rough, 12]]
     assert.ok(error < limit, `mean error ${error}`);
   });
 }
+
+// The ground is still rougher than in the roughest of the five real images of this size.
+test('B7: removes the 102 px logo of an enlarged 2720x1530 image on rough ground (was "no logo found")', () => {
+  const original = rough(2720, 1530, 0.4).pixels, image = rough(2720, 1530, 0.4), large = { map: "new96", size: 102, margin: 204 };
+  stamp(image, { ...large, opacity: FAINT });
+  const found = GWC.remove(image);
+  assert.deepEqual(found.map(at), [place(2720, 1530, large)]);
+  assert.equal(found[0].opacity, FAINT);
+  const error = errorInside(original, image, found);
+  assert.ok(error < 12, `mean error ${error}`);
+});
 
 for (const [name, make] of [["smooth", scene], ["rough", rough]]) {
   test(`leaves a ${name} image without a logo alone`, () => {

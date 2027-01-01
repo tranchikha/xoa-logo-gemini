@@ -19,5 +19,6 @@ Remaining: repeat `/code-security-check` before a release (last run 2026-12-29 o
 | B4 | v1.0 | Images edited twice in Gemini carry two logos; only one was removed | `B4: removes both logos ...` |
 | B5 | v1.1 | A second logo of unusual size and place (39 px, resized with the image) was left behind | `B5: removes a second logo ...` |
 | B6 | v1.1 | A chance bright patch at a logo place was changed (about 1 in 800 random crops) | `B6: blotchy ground ...` |
+| B7 | v1.3 | "No logo found" on enlarged 2720x1530 images (102 px logo, 204 px from the edges); checked by eye on 5 real images | `B7: removes the 102 px logo ...` |
 | S1 | v1.3 | A manipulated PNG could claim a huge size and freeze the browser tab | `S1: ...` in `test/safety.test.mjs` |
 | S2 | v1.3 | No Content-Security-Policy | `S2: ...` in `test/safety.test.mjs` |

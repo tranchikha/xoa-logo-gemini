@@ -14,7 +14,7 @@ Open `index.html` in a current browser and drop images in. No install, no upload
 - **Privacy:** the page's Content-Security-Policy makes the browser block every connection to other servers.
 - **Videos:** MP4, MOV and WebM in current Chrome or Edge. The logo is learned from up to 120 frames of the clip.
   Video must be encoded again (H.264, at least 4 times the source bitrate); the sound is copied. Checked on 1080p Gemini clips.
-- **Limits:** at most 50 million pixels per image. Use the original download. Cropped or resized images are reported as "no logo found" and left alone.
+- **Limits:** at most 50 million pixels per image. Use the original download. Images enlarged to 2720x1530 work too; other cropped or resized images are mostly reported as "no logo found" and left alone.
   The invisible SynthID mark is not targeted; the image can still be identified as AI-made.
 
 Deploy on Cloudflare Workers (static files, `wrangler.jsonc`), connected to this repository: project name
