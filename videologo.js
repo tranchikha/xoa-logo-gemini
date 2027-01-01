@@ -79,11 +79,22 @@
     const opacity = place(mask, "base", logo, side), dark = place(mask, "dark", logo, side);
     const distance = GWC_VIDEO_RIM.distances(logo, side), unit = logo.size / 72;
     GWC_VIDEO_RIM.adjust(frames, { opacity, dark, distance, side, unit });
-    return { ...logo, side, opacity, dark, white: WHITE, mend: GWC_VIDEO_RIM.fillers(distance, side, 2.5 * unit) };
+    const found = { ...logo, side, opacity, dark, white: WHITE, mend: GWC_VIDEO_RIM.fillers(distance, side, 2.5 * unit) };
+    return { ...found, shifts: findGhost(frames, colours, found) };
+  }
+
+  function findGhost(frames, colours, logo) {
+    const some = (list) => list.filter((_, i) => i % Math.ceil(list.length / 12) === 0), small = halve(logo, logo.side);
+    const cleaned = (list, mask) => some(list).map((frame) => {
+      const copy = frame.slice();
+      clean(copy, mask);
+      return copy;
+    });
+    return GWC_VIDEO_GHOST.find([cleaned(frames, logo), ...colours.map((list) => cleaned(list, small))], logo, logo.side);
   }
 
   // Cleans one plane of the area in place.
-  function clean(plane, { opacity, dark, mend, side, white }) {
+  function clean(plane, { opacity, dark, mend, side, white, shifts }) {
     const undo = (i, a) => (plane[i] - white * a) / (1 - a);
     const first = Float32Array.from(plane, (_, i) => undo(i, opacity[i])), result = first.slice();
     if (dark) {
@@ -91,16 +102,17 @@
         if (dark[i]) result[i] = undo(i, opacity[i] + dark[i] * GWC_VIDEO_RIM.darkness(GWC_VIDEO_RIM.around(first, side, i)));
       }
     }
+    if (shifts) for (let i = 0; i < result.length; i++) result[i] += shifts[0][i];
     GWC_VIDEO_RIM.mend(result, mend, white === WHITE ? 12 : 3);
     for (let i = 0; i < plane.length; i++) plane[i] = Math.max(0, Math.min(255, Math.round(result[i])));
   }
 
-  // The same logo for the half-size colour planes.
-  function halve({ opacity, size, left, top }, side) {
+  // The same logo for a half-size colour plane (0 = U, 1 = V).
+  function halve({ opacity, size, left, top, shifts }, side, plane = 0) {
     const half = side / 2, small = new Float32Array(half * half);
     opacity.forEach((a, i) => { small[Math.floor(i / side / 2) * half + Math.floor((i % side) / 2)] += a / 4; });
     const distance = GWC_VIDEO_RIM.distances({ size: size / 2, left: left / 2, top: top / 2 }, half);
-    return { side: half, opacity: small, white: GREY, mend: GWC_VIDEO_RIM.fillers(distance, half, (1.5 * size) / 72) };
+    return { side: half, opacity: small, white: GREY, shifts: shifts?.[plane + 1] && [shifts[plane + 1]], mend: GWC_VIDEO_RIM.fillers(distance, half, (1.5 * size) / 72) };
   }
 
   globalThis.GWC_VIDEO_LOGO = { WHITE, area, learn, halve, clean };
