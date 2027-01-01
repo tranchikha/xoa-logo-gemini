@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-for (const name of ["alpha", "watermark", "videomask", "videorim", "videologo", "videocolour"]) await import(`../${name}.js`);
+for (const name of ["alpha", "watermark", "videomask", "videorim", "videoghost", "videologo", "videocolour"]) await import(`../${name}.js`);
 const { GWC, GWC_VIDEO_LOGO: { WHITE, area, learn, halve, clean } } = globalThis;
 
 // Brightness of a moving scene: soft waves and dark bars that pass behind the logo.
