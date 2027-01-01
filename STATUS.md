@@ -6,12 +6,17 @@ Done: PNG core, logo detection and removal, page, ZIP download, video cleaning (
 Video: checked by eye on 27 real clips (1920x1080 and 1280x720; 24 with a logo, 3 without); other sizes only with synthetic
 tests. The browser part (`video.js`) has no automatic test. Manual test: drop an original Gemini clip into the page;
 expected: a `_clean.mp4` without logo, same size, length, colours and sound; dropping that result again says "no logo".
+For B15 also compare the last second with the source: same sharpness. Measured on the 27 clips in Edge: the picture outside
+the logo changes by 0.3-1.1 of 255 levels on average (at most 1.5 in any frame; before, up to 2.9). Files get about 3 times larger.
+
+Known limits (video): a very faint thin line can stay at hard shadow edges (C2_S06, C2_S08), a soft smudge in single blurred
+frames (C2_S06), slightly paler colour on bright soil (C2_S07, C2_S09A).
 
 Remaining: repeat `/code-security-check` before a release (last run 2026-12-29 on v1.2; S1 and S2 fixed since); deployed on Cloudflare Workers from `main` (see README).
 
-Current version: 2.2 (2027-01-02 00:23:13). Every published change must update the version line in `index.html` and this one.
+Current version: 2.3 (2027-01-02 00:37:22). Every published change must update the version line in `index.html` and this one.
 
-## Fixed bugs (tests in `test/clean.test.mjs`; B8-B11 in `test/videologo.test.mjs`)
+## Fixed bugs (tests in `test/clean.test.mjs`; B8-B11 in `test/videologo.test.mjs`; B12-B15 in `test/videofine.test.mjs`)
 
 | Id | In | Symptom | Test |
 |---|---|---|---|
@@ -26,5 +31,9 @@ Current version: 2.2 (2027-01-02 00:23:13). Every published change must update t
 | B9 | v2.0 | Video: a smudged star was left in clips with little movement | `B9: ...` |
 | B10 | v2.0 | Video: "no logo found" for a logo on bright rough soil | `B10: ...` |
 | B11 | v2.0 | Video: all colours shifted a little, because the file was labelled BT.709 | `B11: ...` |
+| B12 | v2.2 | Video: a pale star was left when the scene itself contains a second star (made from a picture with a logo) | `B12: ...` |
+| B13 | v2.2 | Video: a coloured star was left for some frames in fast camera moves | `B13: ...` |
+| B14 | v2.2 | Video: a thin line was left where the logo outline meets the edge of an object | `B14: ...` |
+| B15 | v2.2 | Video: the whole picture got coarser after about 20 frames, since the encoder used less than the bit rate | `B15: ...` and the manual test above |
 | S1 | v1.3 | A manipulated PNG could claim a huge size and freeze the browser tab | `S1: ...` in `test/safety.test.mjs` |
 | S2 | v1.3 | No Content-Security-Policy | `S2: ...` in `test/safety.test.mjs` |
