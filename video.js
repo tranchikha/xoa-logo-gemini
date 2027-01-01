@@ -61,14 +61,13 @@
     return { frames, colours };
   }
 
-  async function cleanSample(media, sample, { left, top, side }, logo, colourLogo) {
+  async function cleanSample(media, sample, { left, top, side }, masks, follow) {
     const frame = await copy(sample);
-    const parts = [[frame.y, left, top, side, logo], [frame.u, left / 2, top / 2, side / 2, colourLogo], [frame.v, left / 2, top / 2, side / 2, colourLogo]];
-    for (const [plane, x, y, size, mask] of parts) {
-      const part = read(frame.data, plane, x, y, size);
-      GWC_VIDEO_LOGO.clean(part, mask);
-      eachPixel(plane, x, y, size, (to, from) => { frame.data[to] = part[from]; });
-    }
+    const places = [[frame.y, left, top, side], ...[frame.u, frame.v].map((plane) => [plane, left / 2, top / 2, side / 2])];
+    const parts = places.map((place) => read(frame.data, ...place));
+    parts.forEach((part, i) => GWC_VIDEO_LOGO.clean(part, masks[i]));
+    follow(parts);
+    places.forEach((place, i) => eachPixel(...place, (to, from) => { frame.data[to] = parts[i][from]; }));
     const { format, codedWidth, codedHeight, timestamp, duration, colorSpace } = sample;
     return new media.VideoSample(frame.data, { format, codedWidth, codedHeight, timestamp, duration, colorSpace });
   }
@@ -85,7 +84,9 @@
     if (!logo) return null;
 
     const { averageBitrate } = await track.computePacketStats(200);
-    const colourLogo = GWC_VIDEO_LOGO.halve(logo, place.side);
+    const masks = [logo, ...[0, 1].map((plane) => GWC_VIDEO_LOGO.halve(logo, place.side, plane))];
+    const follow = GWC_VIDEO_MOTION.follower(logo, place.side);
+    const bitrate = Math.round(Math.max(4 * averageBitrate, width * height * 8));
     const output = new media.Output({ format: new media.Mp4OutputFormat({ fastStart: "in-memory" }), target: new media.BufferTarget() });
     const conversion = await media.Conversion.init({
       input,
@@ -94,8 +95,9 @@
         codec: "avc",
         forceTranscode: true,
         // Far above the source, so that encoding again costs no visible quality.
-        bitrate: Math.round(Math.max(4 * averageBitrate, width * height * 8)),
-        process: (sample) => cleanSample(media, sample, place, logo, colourLogo),
+        // Constant, since with a variable rate some encoders use far less than allowed.
+        bitrate: new media.Quality({ bitrate, bitrateMode: "constant" }),
+        process: (sample) => cleanSample(media, sample, place, masks, follow),
       },
     });
     if (!conversion.isValid) throw new Error("video conversion");
