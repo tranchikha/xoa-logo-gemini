@@ -50,22 +50,23 @@
 
   async function sampleArea(media, track, { left, top, side }, duration) {
     const count = Math.min(SAMPLES, Math.max(1, Math.floor(duration * 24)));
-    const times = Array.from({ length: count }, (_, i) => ((i + 0.5) * duration) / count), frames = [];
+    const times = Array.from({ length: count }, (_, i) => ((i + 0.5) * duration) / count), frames = [], colours = [[], []];
     for await (const sample of new media.VideoSampleSink(track).samplesAtTimestamps(times)) {
       if (!sample) continue;
-      const { data, y } = await copy(sample);
+      const { data, y, u, v } = await copy(sample);
       sample.close();
       frames.push(read(data, y, left, top, side));
+      [u, v].forEach((plane, i) => colours[i].push(read(data, plane, left / 2, top / 2, side / 2)));
     }
-    return frames;
+    return { frames, colours };
   }
 
   async function cleanSample(media, sample, { left, top, side }, logo, colourLogo) {
-    const frame = await copy(sample), { WHITE } = GWC_VIDEO_LOGO;
-    const parts = [[frame.y, left, top, side, logo, WHITE], [frame.u, left / 2, top / 2, side / 2, colourLogo, 128], [frame.v, left / 2, top / 2, side / 2, colourLogo, 128]];
-    for (const [plane, x, y, size, mask, white] of parts) {
+    const frame = await copy(sample);
+    const parts = [[frame.y, left, top, side, logo], [frame.u, left / 2, top / 2, side / 2, colourLogo], [frame.v, left / 2, top / 2, side / 2, colourLogo]];
+    for (const [plane, x, y, size, mask] of parts) {
       const part = read(frame.data, plane, x, y, size);
-      GWC_VIDEO_LOGO.clean(part, mask, white);
+      GWC_VIDEO_LOGO.clean(part, mask);
       eachPixel(plane, x, y, size, (to, from) => { frame.data[to] = part[from]; });
     }
     const { format, codedWidth, codedHeight, timestamp, duration, colorSpace } = sample;
@@ -79,8 +80,8 @@
     const track = await input.getPrimaryVideoTrack();
     if (!track || !(await track.canDecode())) throw new Error("video codec");
     const width = track.displayWidth, height = track.displayHeight, place = GWC_VIDEO_LOGO.area(width, height);
-    const frames = await sampleArea(media, track, place, await track.computeDuration());
-    const logo = frames.length ? GWC_VIDEO_LOGO.learn(frames, place) : null;
+    const { frames, colours } = await sampleArea(media, track, place, await track.computeDuration());
+    const logo = frames.length ? GWC_VIDEO_LOGO.learn(frames, place, colours) : null;
     if (!logo) return null;
 
     const { averageBitrate } = await track.computePacketStats(200);
@@ -100,6 +101,7 @@
     if (!conversion.isValid) throw new Error("video conversion");
     conversion.onProgress = onProgress;
     await conversion.execute();
+    GWC_VIDEO_COLOUR.label(new Uint8Array(output.target.buffer), await track.getColorSpace());
     return { blob: new Blob([output.target.buffer], { type: "video/mp4" }), width, height };
   }
 

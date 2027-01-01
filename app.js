@@ -75,7 +75,7 @@
       });
       if (!result) {
         status.textContent = `${file.name}: không tìm thấy logo Gemini, video được giữ nguyên. `
-          + "Hãy dùng video gốc (chưa cắt khung hình, chưa đổi kích thước).";
+          + "Có thể video đã sạch logo. Nếu vẫn thấy logo, hãy dùng video gốc (chưa cắt khung hình, chưa đổi kích thước).";
         return;
       }
       const { blob, width, height } = result, name = file.name.replace(/\.\w+$/, "") + "_clean.mp4";
