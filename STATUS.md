@@ -3,15 +3,15 @@
 Done: PNG core, logo detection and removal, page, ZIP download, video cleaning (Mediabunny), tests, licenses. v1.2 was checked by eye on 53 real
 1344x756 images and in Edge. Other image sizes are covered by synthetic tests only.
 
-Video: checked on two real 1920x1080 clips (dark room, still and moving camera); other sizes only with synthetic
+Video: checked by eye on 27 real clips (1920x1080 and 1280x720; 24 with a logo, 3 without); other sizes only with synthetic
 tests. The browser part (`video.js`) has no automatic test. Manual test: drop an original Gemini clip into the page;
 expected: a `_clean.mp4` without logo, same size, length, colours and sound; dropping that result again says "no logo".
 
 Remaining: repeat `/code-security-check` before a release (last run 2026-12-29 on v1.2; S1 and S2 fixed since); deployed on Cloudflare Workers from `main` (see README).
 
-Current version: 2.1 (2027-01-01 20:56:42). Every published change must update the version line in `index.html` and this one.
+Current version: 2.2 (2027-01-02 00:23:13). Every published change must update the version line in `index.html` and this one.
 
-## Fixed bugs (tests in `test/clean.test.mjs`)
+## Fixed bugs (tests in `test/clean.test.mjs`; B8-B11 in `test/videologo.test.mjs`)
 
 | Id | In | Symptom | Test |
 |---|---|---|---|
@@ -22,5 +22,9 @@ Current version: 2.1 (2027-01-01 20:56:42). Every published change must update t
 | B5 | v1.1 | A second logo of unusual size and place (39 px, resized with the image) was left behind | `B5: removes a second logo ...` |
 | B6 | v1.1 | A chance bright patch at a logo place was changed (about 1 in 800 random crops) | `B6: blotchy ground ...` |
 | B7 | v2.0 | "No logo found" on enlarged 2720x1530 images (102 px logo, 204 px from the edges); checked by eye on 5 real images | `B7: removes the 102 px logo ...` |
+| B8 | v2.0 | Video: a black star was left when something bright, such as clock digits, was behind the logo | `B8: ...` |
+| B9 | v2.0 | Video: a smudged star was left in clips with little movement | `B9: ...` |
+| B10 | v2.0 | Video: "no logo found" for a logo on bright rough soil | `B10: ...` |
+| B11 | v2.0 | Video: all colours shifted a little, because the file was labelled BT.709 | `B11: ...` |
 | S1 | v1.3 | A manipulated PNG could claim a huge size and freeze the browser tab | `S1: ...` in `test/safety.test.mjs` |
 | S2 | v1.3 | No Content-Security-Policy | `S2: ...` in `test/safety.test.mjs` |

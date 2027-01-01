@@ -4,3 +4,5 @@
 - Sample colours at least 3 px away from the logo outline: closer pixels carry compression halos.
 - Do not verify removal only with the tool's own detector: it misses what it cannot see. Look at the whole corner of every image.
 - Never pass video frames through a canvas: it changed the brightness by 10 levels. Edit the Y, U and V planes, then compare output and source with numbers.
+- Learn a fixed overlay from many clips, not from one: in a still scene the background gets into the mask. Judge the result before/after in real colours at 3x zoom, on all clips.
+- After encoding a video, compare the colour label (matrix, transfer) with the source too, not only the pixel values.
