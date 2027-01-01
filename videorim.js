@@ -91,11 +91,21 @@
 
   // Calm ground: the outline is filled from its surroundings. Detailed ground: it is kept, since
   // filling would blur it and the small remaining errors (`noise`) cannot be seen there.
+  // Pixels of similar brightness count most, so that the edge of an object does not look like detail.
   function mend(pixels, list, noise) {
-    const before = pixels.slice();
+    const before = pixels.slice(), range = 8 * noise * noise;
     for (const [i, near] of list) {
-      const [mean, variance] = blend(near, before);
-      pixels[i] = mean + ((before[i] - mean) * variance) / (variance + noise * noise);
+      let total = 0, mean = 0, squares = 0;
+      for (const [j, share] of near) {
+        const step = before[j] - before[i], weight = share * Math.exp((-step * step) / range);
+        total += weight;
+        mean += weight * step;
+        squares += weight * step * step;
+      }
+      if (total < 0.02) continue; // nothing similar around: a detail of its own
+      mean /= total;
+      const variance = Math.max(0, squares / total - mean * mean);
+      pixels[i] = before[i] + (mean * noise * noise) / (variance + noise * noise);
     }
   }
 
