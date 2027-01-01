@@ -9,7 +9,7 @@ expected: a `_clean.mp4` without logo, same size, length, colours and sound; dro
 
 Remaining: repeat `/code-security-check` before a release (last run 2026-12-29 on v1.2; S1 and S2 fixed since); deployed on Cloudflare Workers from `main` (see README).
 
-Current version: 2.1 (2027-01-01). Every published change must update the version line in `index.html` and this one.
+Current version: 2.1 (2027-01-01 13:55:41). Every published change must update the version line in `index.html` and this one.
 
 ## Fixed bugs (tests in `test/clean.test.mjs`)
 
